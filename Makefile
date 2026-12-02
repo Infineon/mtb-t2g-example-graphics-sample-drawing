@@ -40,13 +40,13 @@ MTB_TYPE=COMBINED
 # To change the target, it is recommended to use the Library manager
 # ('make library-manager' from command line), which will also update Eclipse IDE launch
 # configurations.
-TARGET=APP_KIT_T2G_C-2D-6M_LITE
+TARGET=KIT_T2G_C-2D-6M_LITE
 
 # Name of application (used to derive name of final linked file).
 #
 # If APPNAME is edited, ensure to update or regenerate launch
 # configurations for your IDE.
-APPNAME=mtb-example-empty-app
+APPNAME=mtb-t2g-example-graphics-sample-drawing
 
 # Name of toolchain to use. Options include:
 #
@@ -174,7 +174,63 @@ CY_GETLIBS_SHARED_NAME=mtb_shared
 #
 # The default depends on the selected TOOLCHAIN (GCC_ARM uses the ModusToolbox
 # software provided compiler by default).
-CY_COMPILER_GCC_ARM_DIR=
+#
+# This project's prebuilt Qt for MCUs libraries are compiled with GCC 11.3.1
+# (see README.md). Linking them with a newer GCC major version fails with an
+# LTO bytecode version mismatch. ModusToolbox otherwise auto-selects the newest
+# installed mtb-gcc-arm-eabi toolchain.
+#
+# The handling below is split into two independent parts so each fix can be
+# adopted on its own:
+#   PART 1 - selects/pins a compatible GCC 11.x compiler automatically.
+#   PART 2 - only informs the user (errors out) when no compatible GCC is found.
+# PART 2 is fully self-contained (its own variables) and can be removed entirely
+# by deleting everything between the two "inform user" markers without leaving
+# any dead variables or affecting PART 1.
+
+# ===== PART 1: select a compatible GCC 11.x compiler ========================
+ifeq ($(TOOLCHAIN),GCC_ARM)
+
+# All installed mtb-gcc-arm-eabi versions (user Tools folder, Windows + *nix).
+MTB_GCC_VERSIONS := $(notdir $(wildcard \
+    $(subst \,/,$(USERPROFILE))/Infineon/Tools/mtb-gcc-arm-eabi/* \
+    $(HOME)/Infineon/Tools/mtb-gcc-arm-eabi/*))
+
+# Installed GCC 11.x toolchains (the validated major version).
+MTB_GCC_V11 := $(filter 11.%,$(MTB_GCC_VERSIONS))
+
+# When a GCC 11.x is installed, pin to it (prefer 11.3.1) so users do not have
+# to rename/remove newer toolchain folders manually.
+ifneq ($(MTB_GCC_V11),)
+MTB_GCC_PICK := $(if $(filter 11.3.1,$(MTB_GCC_V11)),11.3.1,$(lastword $(sort $(MTB_GCC_V11))))
+CY_COMPILER_GCC_ARM_DIR ?= $(firstword $(wildcard \
+    $(subst \,/,$(USERPROFILE))/Infineon/Tools/mtb-gcc-arm-eabi/$(MTB_GCC_PICK)/gcc \
+    $(HOME)/Infineon/Tools/mtb-gcc-arm-eabi/$(MTB_GCC_PICK)/gcc))
+endif
+
+endif # TOOLCHAIN == GCC_ARM (PART 1)
+
+# ===== PART 2: inform the user about an incompatible GCC ====================
+#--------------------inform user--------------------------#
+# Stop the build with a clear message when only a newer, incompatible GCC (>11)
+# is installed and no GCC 11.x is available. Self-contained: delete everything
+# between these two markers to opt out; nothing else depends on it.
+ifeq ($(TOOLCHAIN),GCC_ARM)
+MTB_INFORM_GCC_VERSIONS := $(notdir $(wildcard \
+    $(subst \,/,$(USERPROFILE))/Infineon/Tools/mtb-gcc-arm-eabi/* \
+    $(HOME)/Infineon/Tools/mtb-gcc-arm-eabi/*))
+MTB_INFORM_GCC_V11 := $(filter 11.%,$(MTB_INFORM_GCC_VERSIONS))
+MTB_INFORM_GCC_NEWER := $(filter 12.% 13.% 14.% 15.% 16.% 17.% 18.% 19.% 20.%,$(MTB_INFORM_GCC_VERSIONS))
+ifeq ($(MTB_INFORM_GCC_V11),)
+ifneq ($(MTB_INFORM_GCC_NEWER),)
+$(error Incompatible GCC toolchain. Only newer GCC "$(MTB_INFORM_GCC_NEWER)" is \
+installed, but this project requires GCC 11.3.1 \
+Please install GCC 11.3.1 via the ModusToolbox Setup Program / Early Access \
+Pack. See README.md, section "Supported toolchains", for details.)
+endif
+endif
+endif # TOOLCHAIN == GCC_ARM (PART 2)
+#--------------------inform user--------------------------#
 
 
 # Locate ModusToolbox helper tools folders in default installation
@@ -213,4 +269,17 @@ $(info Using Qt for MCUs from $(QUL_DIR). Use the QUL_DIR environment variable t
 QMLPROJECT_FILE ?= Graphic_SampleDrawing_QDS/Graphic_SampleDrawing.qmlproject
 include qt_export.mk
 
+# When Qt for MCUs has not been exported yet, qt_export.mk defines a bootstrap
+# target that performs the export and re-invokes make. In that case we must skip
+# the includes below: QulExport.mk does not exist yet, and start.mk would start
+# a build without the generated sources/include paths.
+ifneq ($(wildcard QtMCUs/QulExport.mk),)
+
+
+## QUL BEGIN ##
+# This code was added by qmlprojectexporter.
+# Do not touch it because all changes will be lost.
+include $(dir $(abspath $(lastword $(MAKEFILE_LIST))))QtMCUs/QulExport.mk
+## QUL END ##
 include $(CY_TOOLS_DIR)/make/start.mk
+endif

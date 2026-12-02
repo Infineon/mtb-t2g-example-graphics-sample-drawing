@@ -5,7 +5,7 @@
     },
     {
         "asset-name": "cmsis",
-        "locked-commit": "release-v5.8.2"
+        "locked-commit": "release-v6.1.0"
     },
     {
         "asset-name": "core-lib",
@@ -30,5 +30,9 @@
     {
         "asset-name": "recipe-make-cat1c",
         "locked-commit": "release-v1.4.1"
+    },
+    {
+        "asset-name": "syspm-callbacks-t2gc2d6m",
+        "locked-commit": "release-v1.0.0"
     }
 ]
